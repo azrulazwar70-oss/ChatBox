@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChatBox</title>
+<meta name="color-scheme" content="light">
+<style>
+/* Tokens: primitif (ramp) lalu alias semantik */
+:root{
+  --n-50:oklch(0.985 0.003 255);--n-100:oklch(0.965 0.006 255);--n-200:oklch(0.925 0.01 255);
+  --n-300:oklch(0.87 0.014 255);--n-400:oklch(0.7 0.02 255);--n-500:oklch(0.55 0.025 255);
+  --n-600:oklch(0.45 0.03 255);--n-700:oklch(0.34 0.032 255);--n-800:oklch(0.255 0.03 255);
+  --n-900:oklch(0.2 0.028 255);
+  --blue-100:oklch(0.95 0.03 255);--blue-600:oklch(0.55 0.21 262);--blue-700:oklch(0.49 0.21 263);
+  --red-600:oklch(0.55 0.2 27);
+
+  --background:var(--n-100);--foreground:var(--n-900);--card:var(--n-50);
+  --muted-foreground:var(--n-600);--border:var(--n-300);--input:var(--n-400);
+  --primary:var(--blue-600);--primary-foreground:var(--n-50);
+  --accent:var(--blue-100);--accent-foreground:var(--blue-700);
+  --ring:var(--blue-600);--destructive:var(--red-600);
+  --shadow-sm:0 1px 2px oklch(0.2 0.03 255 / 0.06),0 1px 1px oklch(0.2 0.03 255 / 0.04);
+  --shadow-md:0 8px 24px oklch(0.2 0.03 255 / 0.18),0 2px 6px oklch(0.2 0.03 255 / 0.1);
+
+  --radius:12px;--radius-lg:var(--radius);--radius-md:calc(var(--radius) - 4px);--radius-full:9999px;
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-7:48px;
+  --z-sticky:10;--z-toast:50;
+  color-scheme:light;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--background);color:var(--foreground);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.i{stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:1100px;margin:0 auto}
+
+/* Bar */
+.bar{position:sticky;top:0;z-index:var(--z-sticky);background:var(--background);padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border)}
+.top{display:flex;align-items:center;gap:var(--space-2)}
+h1{display:flex;align-items:center;gap:var(--space-2);font-size:16px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin:0 auto 0 0;min-width:0}
+h1 .i{color:var(--primary);flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:36px;padding:0 var(--space-4);border-radius:var(--radius-full);border:1px solid var(--border);background:var(--card);box-shadow:var(--shadow-sm);transition:background-color .15s,border-color .15s,color .15s}
+.btn.icon{width:36px;padding:0;flex:none}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground);font-weight:600}
+.btn.primary .i{stroke-width:2}
+.btn.on{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}
+
+/* Pencarian: ikon bulat yang melebar saat disentuh kursor */
+.search{display:flex;align-items:center;min-height:36px;border:1px solid var(--border);border-radius:var(--radius-full);background:var(--card);box-shadow:var(--shadow-sm);transition:border-color .15s}
+.search .btn{width:34px;min-height:34px;padding:0;border:0;background:none;box-shadow:none}
+.search input{width:0;height:34px;padding:0;border:0;background:none;border-radius:var(--radius-full);font-size:14px;opacity:0;visibility:hidden;transition:width .2s,padding .2s,opacity .15s}
+.search input::placeholder{color:var(--muted-foreground)}
+.search input:focus-visible{outline:none}
+.search .btn:focus-visible{outline-offset:-2px}
+.search.open{border-color:var(--primary)}
+.search.open input{width:clamp(120px,40vw,220px);padding:0 var(--space-3) 0 0;opacity:1;visibility:visible}
+.hint{margin:var(--space-2) 0 0;font-size:12px;color:var(--muted-foreground)}
+
+/* Daftar: dua kolom, ringkas */
+main{padding:var(--space-2) var(--space-3) var(--space-5)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-1)}
+.item{display:block;width:100%;text-align:left;min-height:24px;padding:var(--space-1) var(--space-2);border-radius:var(--radius-md);border:1px solid var(--border);background:var(--card);font-size:12px;line-height:1.2;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background-color .15s,border-color .15s,color .15s}
+.managing .item{border-style:dashed}
+.item.done{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}
+.empty{text-align:center;font-size:14px;color:var(--muted-foreground);padding:var(--space-7) 0}
+
+/* Semua yang disentuh kursor berubah biru */
+@media (hover:hover){
+  .btn:hover,.item:hover{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}
+  .btn.primary:hover{background:var(--accent-foreground);border-color:var(--accent-foreground)}
+  .search:hover{border-color:var(--primary)}
+  .search .btn:hover{background:none;border-color:transparent;color:var(--primary)}
+  form input:hover,form textarea:hover{border-color:var(--primary)}
+}
+
+/* Dialog */
+dialog{width:min(520px,calc(100% - 32px));border:1px solid var(--border);border-radius:var(--radius-lg);padding:0;background:var(--card);color:var(--foreground);box-shadow:var(--shadow-md)}
+dialog::backdrop{background:oklch(0.2 0.03 255 / 0.5)}
+form{padding:var(--space-4);display:grid;gap:var(--space-3)}
+h2{font-size:16px;font-weight:600;margin:0}
+label{display:grid;gap:var(--space-1);font-size:14px;font-weight:600}
+form input,form textarea{width:100%;padding:var(--space-2) var(--space-3);border-radius:var(--radius-md);border:1px solid var(--input);background:var(--background);font-size:16px;font-weight:400;transition:border-color .15s}
+textarea{min-height:120px;resize:vertical}
+.row{display:flex;gap:var(--space-2);justify-content:flex-end;align-items:center}
+.row .btn{box-shadow:none}
+.row .del{margin-right:auto;color:var(--destructive);border-color:transparent;background:none}
+@media (hover:hover){.row .del:hover{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}}
+.err{margin:0;color:var(--destructive);font-size:14px}
+#toast{position:fixed;z-index:var(--z-toast);left:50%;bottom:var(--space-4);transform:translateX(-50%);max-width:calc(100% - 32px);padding:var(--space-2) var(--space-3);border-radius:var(--radius-md);font-size:14px;background:var(--foreground);color:var(--background);box-shadow:var(--shadow-md);opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+@media (max-width:480px){.top.searching .name{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="bar"><div class="wrap">
+  <div class="top">
+    <h1>
+      <svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M13 8H7"/><path d="M17 12H7"/></svg>
+      <span class="name">ChatBox</span>
+    </h1>
+    <div class="search" id="search">
+      <button class="btn icon" id="searchBtn" type="button" aria-label="Cari templat" aria-expanded="false">
+        <svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      </button>
+      <input id="q" type="search" placeholder="Cari templat" aria-label="Cari templat" autocomplete="off" tabindex="-1">
+    </div>
+    <button class="btn icon" id="manage" type="button" aria-pressed="false" aria-label="Atur templat">
+      <svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
+    </button>
+    <button class="btn icon primary" id="add" type="button" aria-label="Tambah templat">
+      <svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+    </button>
+  </div>
+  <p class="hint" id="hint" hidden>Mode atur: ketuk templat untuk mengubah atau menghapus.</p>
+</div></div>
+
+<main class="wrap">
+  <div class="grid" id="list"></div>
+  <p class="empty" id="empty" hidden></p>
+</main>
+
+<dialog id="dlg">
+  <form id="f">
+    <h2 id="dt">Templat baru</h2>
+    <label>Judul
+      <input id="ti" type="text" maxlength="80" autocomplete="off">
+    </label>
+    <label>Isi chat
+      <textarea id="tx"></textarea>
+    </label>
+    <p class="err" id="err" role="alert"></p>
+    <div class="row">
+      <button class="btn del" id="del" type="button" hidden>Hapus</button>
+      <button class="btn" id="cancel" type="button">Batal</button>
+      <button class="btn primary" type="submit">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+var KEY = 'chat-templates-v1';
+var seed = [
+  {title: 'Salam pembuka', text: 'Halo Kak, terima kasih sudah menghubungi kami. Ada yang bisa kami bantu?'},
+  {title: 'Mohon menunggu', text: 'Baik Kak, mohon ditunggu sebentar ya, kami cek dulu datanya.'},
+  {title: 'Minta nomor pesanan', text: 'Boleh kami minta nomor pesanan dan foto kendalanya, Kak? Supaya bisa segera kami cek.'},
+  {title: 'Pesanan diterima', text: 'Pesanan Kakak sudah kami terima dan sedang kami proses. Nomor pesanan: [nomor]. Kami kabari lagi begitu pesanan dikirim.'},
+  {title: 'Info pengiriman', text: 'Pesanan Kakak sudah dikirim dengan nomor resi [resi]. Estimasi tiba 2–4 hari kerja.'},
+  {title: 'Permohonan maaf', text: 'Mohon maaf atas ketidaknyamanannya, Kak. Kami akan bantu selesaikan secepatnya.'},
+  {title: 'Jam layanan', text: 'Jam layanan kami Senin–Sabtu, pukul 09.00–17.00 WIB. Pesan di luar jam tersebut akan kami balas di hari kerja berikutnya.'},
+  {title: 'Penutup', text: 'Terima kasih sudah berbelanja, Kak. Kalau masih ada yang ingin ditanyakan, kabari kami kapan saja ya.'}
+];
+var items = load(), managing = false, editing = null, toastTimer;
+var $ = function (id) { return document.getElementById(id); };
+var S = $('search'), Q = $('q'), TOP = document.querySelector('.top');
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+function load() {
+  var raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) {}
+  if (raw) {
+    try { var a = JSON.parse(raw); if (Array.isArray(a)) return a; } catch (e) {}
+  }
+  return seed.map(function (s) { return {id: uid(), title: s.title, text: s.text}; });
+}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(items)); }
+  catch (e) { toast('Penyimpanan browser tidak tersedia. Perubahan akan hilang saat halaman ditutup.'); }
+}
+
+function toast(msg) {
+  var t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove('show'); }, 1800);
+}
+
+function render() {
+  var q = Q.value.trim().toLowerCase(), list = $('list'), empty = $('empty');
+  list.textContent = '';
+  var shown = items.filter(function (i) {
+    return !q || (i.title + ' ' + i.text).toLowerCase().indexOf(q) > -1;
+  });
+  shown.forEach(function (i) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'item';
+    b.textContent = i.title;
+    b.title = i.title;
+    b.onclick = function () { managing ? openDlg(i) : copy(i.text, b); };
+    list.append(b);
+  });
+  empty.hidden = shown.length > 0;
+  empty.textContent = items.length
+    ? 'Tidak ada templat yang cocok dengan pencarian.'
+    : 'Belum ada templat. Ketuk tombol + untuk membuat yang pertama.';
+  document.body.classList.toggle('managing', managing);
+  $('hint').hidden = !managing;
+}
+
+function copy(text, b) {
+  var ok = function () {
+    b.classList.add('done');
+    toast('Tersalin');
+    setTimeout(function () { b.classList.remove('done'); }, 1300);
+  };
+  var fallback = function () {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.readOnly = true;
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    var r = false;
+    try { r = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    r ? ok() : toast('Gagal menyalin. Coba lagi atau salin manual lewat mode Atur.');
+  };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, fallback);
+  else fallback();
+}
+
+function openDlg(item) {
+  editing = item || null;
+  $('dt').textContent = item ? 'Ubah templat' : 'Templat baru';
+  $('ti').value = item ? item.title : '';
+  $('tx').value = item ? item.text : '';
+  $('del').hidden = !item;
+  $('del').textContent = 'Hapus';
+  $('err').textContent = '';
+  $('dlg').showModal();
+}
+
+$('f').onsubmit = function (e) {
+  e.preventDefault();
+  var t = $('ti').value.trim(), x = $('tx').value.trim();
+  if (!t || !x) { $('err').textContent = 'Judul dan isi chat wajib diisi.'; return; }
+  if (editing) { editing.title = t; editing.text = x; }
+  else items.unshift({id: uid(), title: t, text: x});
+  save();
+  $('dlg').close();
+  render();
+};
+$('del').onclick = function () {
+  if (this.textContent !== 'Yakin hapus?') { this.textContent = 'Yakin hapus?'; return; }
+  items = items.filter(function (i) { return i !== editing; });
+  save();
+  $('dlg').close();
+  render();
+};
+$('cancel').onclick = function () { $('dlg').close(); };
+$('dlg').onclick = function (e) { if (e.target === this) this.close(); };
+$('add').onclick = function () { openDlg(null); };
+$('manage').onclick = function () {
+  managing = !managing;
+  this.classList.toggle('on', managing);
+  this.setAttribute('aria-pressed', managing);
+  render();
+};
+
+/* Pencarian: terbuka saat disentuh kursor atau difokus, menutup saat kosong dan ditinggalkan */
+function setOpen(o) {
+  S.classList.toggle('open', o);
+  TOP.classList.toggle('searching', o);
+  $('searchBtn').setAttribute('aria-expanded', o);
+  Q.tabIndex = o ? 0 : -1;
+}
+function hovering() { return matchMedia('(hover:hover)').matches && S.matches(':hover'); }
+function maybeClose() { if (!Q.value && document.activeElement !== Q && !hovering()) setOpen(false); }
+function clearSearch() { Q.value = ''; Q.blur(); render(); setOpen(hovering()); }
+S.onmouseenter = function () { setOpen(true); };
+S.onmouseleave = maybeClose;
+Q.onfocus = function () { setOpen(true); };
+Q.onblur = function () { setTimeout(maybeClose, 0); };
+Q.oninput = render;
+Q.onkeydown = function (e) { if (e.key === 'Escape') clearSearch(); };
+$('searchBtn').onclick = function () { setOpen(true); Q.focus(); };
+
+render();
+</script>
+</body>
+</html>
